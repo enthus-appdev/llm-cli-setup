@@ -192,6 +192,8 @@ This tool teaches your AI coding assistants how to use these CLI tools by inject
 | Antigravity      | `~/.gemini/GEMINI.md` |
 | OpenAI Codex CLI | `~/.codex/AGENTS.md`  |
 
+A tool is configured when its CLI is on `PATH` or its config directory (e.g. `~/.codex`) already exists; the others are skipped, so removing a tool's directory stops it being recreated.
+
 ### How It Works
 
 1. Reads existing config file (if any)
