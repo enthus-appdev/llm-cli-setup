@@ -14,6 +14,24 @@ const probe =
   (...present) =>
   (cmd) =>
     present.includes(cmd);
+const noDirs = () => false;
+
+const withHome = async (fn) => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'llm-tools-gate-'));
+  const saved = { HOME: process.env.HOME, USERPROFILE: process.env.USERPROFILE };
+  // os.homedir() reads HOME on POSIX and USERPROFILE on Windows.
+  process.env.HOME = home;
+  process.env.USERPROFILE = home;
+  try {
+    await fn(home);
+  } finally {
+    for (const [key, value] of Object.entries(saved)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+    fs.rmSync(home, { recursive: true, force: true });
+  }
+};
 
 test('every LLM tool declares the binaries that mark it installed', () => {
   for (const tool of GLOBAL_LLM_TOOLS) {
@@ -22,59 +40,63 @@ test('every LLM tool declares the binaries that mark it installed', () => {
   }
 });
 
-test('installedLlmTools keeps only tools with a binary on PATH', () => {
+test('installedLlmTools keeps tools with a binary on PATH', () => {
   assert.deepEqual(
-    installedLlmTools(probe('claude')).map((t) => t.dir),
+    installedLlmTools(probe('claude'), noDirs).map((t) => t.dir),
     ['.claude']
   );
   assert.deepEqual(
-    installedLlmTools(probe('codex', 'agy')).map((t) => t.dir),
+    installedLlmTools(probe('codex', 'agy'), noDirs).map((t) => t.dir),
     ['.gemini', '.codex']
   );
-  assert.deepEqual(installedLlmTools(probe()), []);
+  assert.deepEqual(installedLlmTools(probe(), noDirs), []);
+});
+
+test('an existing config dir counts as installed without a binary', () => {
+  const codex = GLOBAL_LLM_TOOLS.find((t) => t.dir === '.codex');
+  assert.equal(
+    isLlmToolInstalled(codex, probe(), (dir) => dir === '.codex'),
+    true
+  );
+  assert.equal(isLlmToolInstalled(codex, probe(), noDirs), false);
 });
 
 test('any listed binary counts as installed', () => {
   const antigravity = GLOBAL_LLM_TOOLS.find((t) => t.dir === '.gemini');
-  assert.equal(isLlmToolInstalled(antigravity, probe('gemini')), true);
-  assert.equal(isLlmToolInstalled(antigravity, probe('codex')), false);
+  assert.equal(isLlmToolInstalled(antigravity, probe('gemini'), noDirs), true);
+  assert.equal(isLlmToolInstalled(antigravity, probe('codex'), noDirs), false);
 });
 
-test('isLlmToolInstalled is false for a missing tool or empty bins', () => {
-  assert.equal(isLlmToolInstalled(undefined, probe('claude')), false);
-  assert.equal(isLlmToolInstalled({ name: 'x' }, probe('claude')), false);
+test('isLlmToolInstalled is false for a missing tool or bad bins', () => {
+  assert.equal(isLlmToolInstalled(undefined, probe('claude'), noDirs), false);
+  assert.equal(isLlmToolInstalled({ name: 'x' }, probe('claude'), noDirs), false);
   assert.equal(
-    isLlmToolInstalled({ name: 'x', bins: [] }, () => true),
+    isLlmToolInstalled({ name: 'x', bins: [] }, () => true, noDirs),
+    false
+  );
+  assert.equal(
+    isLlmToolInstalled({ name: 'x', bins: 'claude' }, () => true, noDirs),
     false
   );
 });
 
-test('configureLlmTools writes only installed tools', async () => {
-  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'llm-tools-gate-'));
-  const prevHome = process.env.HOME;
-  process.env.HOME = home;
-  try {
+test('configureLlmTools writes only installed tools', () =>
+  withHome(async (home) => {
     assert.equal(await configureLlmTools({ exists: probe('claude') }), true);
     assert.ok(fs.existsSync(path.join(home, '.claude', 'CLAUDE.md')));
     assert.equal(fs.existsSync(path.join(home, '.codex')), false);
     assert.equal(fs.existsSync(path.join(home, '.gemini')), false);
-  } finally {
-    process.env.HOME = prevHome;
-    fs.rmSync(home, { recursive: true, force: true });
-  }
-});
+  }));
 
-const withHome = async (fn) => {
-  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'llm-tools-gate-'));
-  const prevHome = process.env.HOME;
-  process.env.HOME = home;
-  try {
-    await fn(home);
-  } finally {
-    process.env.HOME = prevHome;
-    fs.rmSync(home, { recursive: true, force: true });
-  }
-};
+test('configureLlmTools refreshes a configured tool whose CLI left PATH', () =>
+  withHome(async (home) => {
+    fs.mkdirSync(path.join(home, '.codex'));
+    fs.writeFileSync(path.join(home, '.codex', 'AGENTS.md'), 'mine\n');
+    assert.equal(await configureLlmTools({ exists: probe() }), true);
+    const content = fs.readFileSync(path.join(home, '.codex', 'AGENTS.md'), 'utf8');
+    assert.match(content, /^mine\n/);
+    assert.match(content, /CLI Tools/);
+  }));
 
 test('configureLlmTools writes every installed tool', () =>
   withHome(async (home) => {

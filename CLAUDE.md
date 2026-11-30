@@ -56,7 +56,7 @@ Current tools: `sqlcmd.js`, `gh.js`, `atl.js`, `n8n.js`, `gcx.js`, `m365.js`, `e
 - `CLI_DOCS` - per-tool documentation map (each entry has `filename`, `name`, `purpose`, `content`)
 - `writeDocFiles()` - writes individual doc files to `~/.<tool>/docs/cli-*.md`
 - `generateCliToolsBlock()` - generates slim routing table pointing to doc files
-- `configureLlmTools()` - writes doc files and injects routing table into each installed tool's main config; tools whose `bins` are not on PATH are skipped
+- `configureLlmTools()` - writes doc files and injects routing table into each installed tool's main config; a tool is skipped when none of its `bins` is on PATH and its config dir does not exist
 - Uses block markers: `<!-- === CLI Tools === -->` ... `<!-- === End CLI Tools === -->`
 
 ### Utilities (`lib/utils/`)
