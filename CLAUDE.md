@@ -56,7 +56,7 @@ Current tools: `sqlcmd.js`, `gh.js`, `atl.js`, `n8n.js`, `gcx.js`, `m365.js`, `e
 - `CLI_DOCS` - per-tool documentation map (each entry has `filename`, `name`, `purpose`, `content`)
 - `writeDocFiles()` - writes individual doc files to `~/.<tool>/docs/cli-*.md`
 - `generateCliToolsBlock()` - generates slim routing table pointing to doc files
-- `configureLlmTools()` - writes doc files and injects routing table into main config
+- `configureLlmTools()` - writes doc files and injects routing table into each installed tool's main config; tools whose `bins` are not on PATH are skipped
 - Uses block markers: `<!-- === CLI Tools === -->` ... `<!-- === End CLI Tools === -->`
 
 ### Utilities (`lib/utils/`)
@@ -79,7 +79,7 @@ Missing any of these (especially `lib/index.js`) will cause the tool to not appe
 
 ## Adding Support for New LLMs
 
-1. Add entry to `GLOBAL_LLM_TOOLS` in `lib/llm/index.js` with `name`, `dir`, and `file`
+1. Add entry to `GLOBAL_LLM_TOOLS` in `lib/llm/index.js` with `name`, `dir`, `file`, and `bins` (executables that mark it installed)
 2. Add display entry to `SUPPORTED_TOOLS` array
 3. The block marker injection will automatically handle the new tool
 
