@@ -1,6 +1,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { GLOBAL_LLM_TOOLS, installedLlmTools, isLlmToolInstalled } from '../lib/llm/index.js';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import {
+  GLOBAL_LLM_TOOLS,
+  configureLlmTools,
+  installedLlmTools,
+  isLlmToolInstalled,
+} from '../lib/llm/index.js';
 
 const probe =
   (...present) =>
@@ -27,4 +35,29 @@ test('any listed binary counts as installed', () => {
   const antigravity = GLOBAL_LLM_TOOLS.find((t) => t.dir === '.gemini');
   assert.equal(isLlmToolInstalled(antigravity, probe('gemini')), true);
   assert.equal(isLlmToolInstalled(antigravity, probe('codex')), false);
+});
+
+test('isLlmToolInstalled is false for a missing tool or empty bins', () => {
+  assert.equal(isLlmToolInstalled(undefined, probe('claude')), false);
+  assert.equal(isLlmToolInstalled({ name: 'x' }, probe('claude')), false);
+  assert.equal(
+    isLlmToolInstalled({ name: 'x', bins: [] }, () => true),
+    false
+  );
+});
+
+test('configureLlmTools writes only installed tools', async () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'llm-tools-gate-'));
+  const prevHome = process.env.HOME;
+  process.env.HOME = home;
+  try {
+    assert.equal(await configureLlmTools({ exists: probe('claude') }), true);
+    assert.ok(fs.existsSync(path.join(home, '.claude', 'CLAUDE.md')));
+    assert.equal(fs.existsSync(path.join(home, '.codex')), false);
+    assert.equal(fs.existsSync(path.join(home, '.gemini')), false);
+    assert.equal(await configureLlmTools({ exists: probe() }), true);
+  } finally {
+    process.env.HOME = prevHome;
+    fs.rmSync(home, { recursive: true, force: true });
+  }
 });
