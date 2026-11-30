@@ -16,7 +16,10 @@ const probe =
     present.includes(cmd);
 
 test('every LLM tool declares the binaries that mark it installed', () => {
-  for (const tool of GLOBAL_LLM_TOOLS) assert.ok(tool.bins.length > 0, tool.name);
+  for (const tool of GLOBAL_LLM_TOOLS) {
+    assert.ok(Array.isArray(tool.bins), `${tool.name} has a bins array`);
+    assert.ok(tool.bins.length > 0, tool.name);
+  }
 });
 
 test('installedLlmTools keeps only tools with a binary on PATH', () => {
