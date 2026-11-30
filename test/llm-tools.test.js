@@ -55,9 +55,34 @@ test('configureLlmTools writes only installed tools', async () => {
     assert.ok(fs.existsSync(path.join(home, '.claude', 'CLAUDE.md')));
     assert.equal(fs.existsSync(path.join(home, '.codex')), false);
     assert.equal(fs.existsSync(path.join(home, '.gemini')), false);
-    assert.equal(await configureLlmTools({ exists: probe() }), true);
   } finally {
     process.env.HOME = prevHome;
     fs.rmSync(home, { recursive: true, force: true });
   }
 });
+
+const withHome = async (fn) => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'llm-tools-gate-'));
+  const prevHome = process.env.HOME;
+  process.env.HOME = home;
+  try {
+    await fn(home);
+  } finally {
+    process.env.HOME = prevHome;
+    fs.rmSync(home, { recursive: true, force: true });
+  }
+};
+
+test('configureLlmTools writes every installed tool', () =>
+  withHome(async (home) => {
+    assert.equal(await configureLlmTools({ exists: probe('claude', 'codex', 'agy') }), true);
+    for (const f of ['.claude/CLAUDE.md', '.gemini/GEMINI.md', '.codex/AGENTS.md']) {
+      assert.ok(fs.existsSync(path.join(home, f)), f);
+    }
+  }));
+
+test('configureLlmTools writes nothing when no tool is installed', () =>
+  withHome(async (home) => {
+    assert.equal(await configureLlmTools({ exists: probe() }), true);
+    assert.deepEqual(fs.readdirSync(home), []);
+  }));
