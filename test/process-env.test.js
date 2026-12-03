@@ -19,7 +19,7 @@ const sources = (dir) =>
 // prefix) instead.
 test('no module assigns Go module settings to process.env', () => {
   const offenders = sources(LIB).filter((file) =>
-    /process\.env\.(GOPRIVATE|GONOSUMDB|GONOPROXY|GOFLAGS)\s*=(?!=)/.test(fs.readFileSync(file, 'utf8')),
+    /process\.env(?:\.(GOPRIVATE|GONOSUMDB|GONOPROXY|GOFLAGS)|\[['"](GOPRIVATE|GONOSUMDB|GONOPROXY|GOFLAGS)['"]\])\s*=(?!=)/.test(fs.readFileSync(file, 'utf8')),
   );
   assert.deepEqual(offenders.map((file) => path.relative(LIB, file)), []);
 });
