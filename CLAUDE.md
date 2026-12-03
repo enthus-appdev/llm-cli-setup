@@ -87,7 +87,7 @@ Missing any of these (especially `lib/index.js`) will cause the tool to not appe
 
 ### Private Go Repos
 Tools installed via `go install` from private repos (atl, n8n, esq) need:
-- `GOPRIVATE=github.com/enthus-appdev/*`
+- `GOPRIVATE=github.com/enthus-appdev/*`, passed to that one command (`env: { ...process.env, GOPRIVATE }` or a `GOPRIVATE=… go install` prefix). Never assign it to `process.env`: environment-setup imports this package into its own process, and the assignment replaces its value for every later `go` call there.
 - Git SSH config: `url."git@github.com:".insteadOf "https://github.com/"`
 - Repo configurable via env var (e.g., `ESQ_CLI_REPO`)
 
