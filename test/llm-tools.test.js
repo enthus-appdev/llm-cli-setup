@@ -8,6 +8,8 @@ import {
   configureLlmTools,
   installedLlmTools,
   isLlmToolInstalled,
+  CLI_DOCS,
+  generateCliToolsBlock,
 } from '../lib/llm/index.js';
 
 const probe =
@@ -111,3 +113,12 @@ test('configureLlmTools writes nothing when no tool is installed', () =>
     assert.equal(await configureLlmTools({ exists: probe() }), true);
     assert.deepEqual(fs.readdirSync(home), []);
   }));
+
+// The block is always loaded, the docs are not: a CLI whose doc has safety rules needs its line here.
+test('the CLI Tools block lists every CLI whose doc has safety rules', () => {
+  const block = generateCliToolsBlock('.claude');
+  const guarded = Object.values(CLI_DOCS).filter((doc) => doc.content.includes('### Safety Rules'));
+  assert.ok(guarded.length >= 5, `found ${guarded.length} docs with safety rules`);
+  for (const doc of guarded) assert.match(block, new RegExp(`^- ${doc.name}\\b`, 'm'));
+  assert.match(block, /`atl --context <alias-or-hostname>`/);
+});
