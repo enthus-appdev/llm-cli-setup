@@ -8,6 +8,8 @@ import {
   configureLlmTools,
   installedLlmTools,
   isLlmToolInstalled,
+  CLI_DOCS,
+  generateCliToolsBlock,
 } from '../lib/llm/index.js';
 
 const probe =
@@ -111,3 +113,22 @@ test('configureLlmTools writes nothing when no tool is installed', () =>
     assert.equal(await configureLlmTools({ exists: probe() }), true);
     assert.deepEqual(fs.readdirSync(home), []);
   }));
+
+// The block is always loaded, the docs are not: a CLI whose doc has safety rules needs its line here.
+test('the CLI Tools block lists every CLI whose doc has safety rules', () => {
+  const block = generateCliToolsBlock('.claude');
+  const guarded = Object.values(CLI_DOCS)
+    .filter((doc) => doc.content.includes('### Safety Rules'))
+    .map((doc) => doc.name);
+  const listed = [...block.matchAll(/^- (\w+)(?: on a production instance)?: /gm)].map((m) => m[1]);
+  assert.deepEqual(listed.sort(), ['hcloud', 'm365', 'n8nctl', 'ovhcloud', 'sqlcmd']);
+  assert.deepEqual(guarded.sort(), listed);
+  for (const check of [
+    'sqlcmd config current-context',
+    'n8nctl config list',
+    'hcloud context active',
+  ]) {
+    assert.ok(block.includes(`\`${check}\``), `the block names ${check}`);
+  }
+  assert.match(block, /`atl --context <alias-or-hostname>`/);
+});
