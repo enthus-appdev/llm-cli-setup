@@ -117,8 +117,18 @@ test('configureLlmTools writes nothing when no tool is installed', () =>
 // The block is always loaded, the docs are not: a CLI whose doc has safety rules needs its line here.
 test('the CLI Tools block lists every CLI whose doc has safety rules', () => {
   const block = generateCliToolsBlock('.claude');
-  const guarded = Object.values(CLI_DOCS).filter((doc) => doc.content.includes('### Safety Rules'));
-  assert.ok(guarded.length >= 5, `found ${guarded.length} docs with safety rules`);
-  for (const doc of guarded) assert.match(block, new RegExp(`^- ${doc.name}\\b`, 'm'));
+  const guarded = Object.values(CLI_DOCS)
+    .filter((doc) => doc.content.includes('### Safety Rules'))
+    .map((doc) => doc.name);
+  const listed = [...block.matchAll(/^- (\w+)(?: on a production instance)?: /gm)].map((m) => m[1]);
+  assert.deepEqual(listed.sort(), ['hcloud', 'm365', 'n8nctl', 'ovhcloud', 'sqlcmd']);
+  assert.deepEqual(guarded.sort(), listed);
+  for (const check of [
+    'sqlcmd config current-context',
+    'n8nctl config list',
+    'hcloud context active',
+  ]) {
+    assert.ok(block.includes(`\`${check}\``), `the block names ${check}`);
+  }
   assert.match(block, /`atl --context <alias-or-hostname>`/);
 });
